@@ -17,17 +17,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import fastapi_blog_web_app.models as models
 from fastapi_blog_web_app.config import settings
-from fastapi_blog_web_app.database import Base, engine, get_db
+from fastapi_blog_web_app.database import engine, get_db
 from fastapi_blog_web_app.routers import posts, users
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Startup
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
     yield
-    # Shutdown
+    # shutdown
     await engine.dispose()
 
 
