@@ -30,7 +30,7 @@ from fastapi_blog_web_app.auth import (
 from fastapi_blog_web_app.config import settings
 from fastapi_blog_web_app.database import get_db
 from fastapi_blog_web_app.email_utils import send_password_reset_email
-from fastapi_blog_web_app.image_utils import delete_profile_image, process_profile_image
+from fastapi_blog_web_app.image_utils import delete_profile_image, process_profile_image, upload_profile_image
 from fastapi_blog_web_app.schemas import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
@@ -44,6 +44,7 @@ from fastapi_blog_web_app.schemas import (
     UserUpdate,
 )
 
+from botocore.exceptions import ClientError 
 router = APIRouter()
 
 
@@ -392,7 +393,7 @@ async def delete_user(
     await db.commit()
 
     if old_filename:
-        delete_profile_image(old_filename)
+        await delete_profile_image(old_filename)
 
 
 ## Upload Profile Picture Endpoint
@@ -418,11 +419,20 @@ async def upload_profile_picture(
         )
 
     try:
-        new_filename = await run_in_threadpool(process_profile_image, content)
+        processed_bytes, new_filename = await run_in_threadpool(process_profile_image, content)
     except UnidentifiedImageError as err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid image file. Please upload a valid image (JPEG, PNG, GIF, WebP).",
+        ) from err
+
+    # Upload to S3 (also runs in threadpool via async wrapper)
+    try:
+        await upload_profile_image(processed_bytes, new_filename)
+    except ClientError as err:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to upload image. Please try again.",
         ) from err
 
     old_filename = current_user.image_file
@@ -432,7 +442,7 @@ async def upload_profile_picture(
     await db.refresh(current_user)
 
     if old_filename:
-        delete_profile_image(old_filename)
+        await delete_profile_image(old_filename)
 
     return current_user
 
@@ -462,6 +472,6 @@ async def delete_user_picture(
     await db.commit()
     await db.refresh(current_user)
 
-    delete_profile_image(old_filename)
+    await delete_profile_image(old_filename)
 
     return current_user

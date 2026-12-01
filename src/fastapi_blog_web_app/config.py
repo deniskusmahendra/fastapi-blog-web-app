@@ -35,5 +35,12 @@ class Settings(BaseSettings):
 
     database_url: str
 
+    r2_access_key_id: str
+    r2_secret_access_key: SecretStr
+    r2_endpoint_url: str
+    r2_bucket_name: str
+    r2_public_url: str
+    r2_region: str = "auto"
+
 
 settings = Settings()  # Loaded from .env file
