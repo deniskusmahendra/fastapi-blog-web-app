@@ -1,9 +1,9 @@
 import os
+from dotenv import load_dotenv
 from collections.abc import AsyncGenerator
 
-os.environ["DATABASE_URL"] = (
-    "postgresql+psycopg://bloguser:DSAMavYnix09062026@localhost/test_blogdb"
-)
+load_dotenv()
+os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
 
 os.environ["R2_BUCKET_NAME"] = "test-bucket"
@@ -27,7 +27,6 @@ from sqlalchemy.pool import NullPool
 from fastapi_blog_web_app.database import Base, get_db
 from fastapi_blog_web_app.main import app
 
-pytest_plugins = ["anyio"]
 
 
 @pytest.fixture(scope="session")
@@ -109,3 +108,42 @@ async def client(
         yield ac
 
     app.dependency_overrides.clear()
+
+
+## Auth Helpers
+async def create_test_user(
+    client: AsyncClient,
+    username: str = "testuser",
+    email: str = "test@example.com",
+    password: str = "testpassword123",
+) -> dict:
+    response = await client.post(
+        "/api/users",
+        json={
+            "username": username,
+            "email": email,
+            "password": password,
+        },
+    )
+    assert response.status_code == 201, f"Failed to create user: {response.text}"
+    return response.json()
+
+
+async def login_user(
+    client: AsyncClient,
+    email: str = "test@example.com",
+    password: str = "testpassword123",
+) -> str:
+    response = await client.post(
+        "/api/users/token",
+        data={
+            "username": email,
+            "password": password,
+        },
+    )
+    assert response.status_code == 200, f"Failed to login: {response.text}"
+    return response.json()["access_token"]
+
+
+def auth_header(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
