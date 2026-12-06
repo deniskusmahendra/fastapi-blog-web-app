@@ -1,7 +1,11 @@
 import pytest
 from httpx import AsyncClient
 
-from fastapi_blog_web_app.tests.conftest import auth_header, create_test_user, login_user
+from fastapi_blog_web_app.tests.conftest import (
+    auth_header,
+    create_test_user,
+    login_user,
+)
 
 
 @pytest.mark.anyio
